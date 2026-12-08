@@ -70,7 +70,7 @@ local function run()
 			{ "import java.util.List;", "class Sample{int sum(int a,int b){return a+b;}}" },
 			"return a + b;",
 		},
-		{ "sample.py", { "def add(a,b):", "    return a+b" }, "\n  return a + b" },
+		{ "sample.py", { "import sys", "import os", "", "def add(a,b):", "    return (a+b,os.name,sys.version)" }, "import os\nimport sys" },
 		{ "sample.pyw", { "def add(a,b):", "    return a+b" }, "def add(a, b):" },
 		{ "sample.pyi", { "def add(a:int,b:int)->int: ..." }, "def add(a: int, b: int) -> int:" },
 		{ "sample.json", { '{"key":1}' }, '"key": 1' },

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- Enable `--optimize-imports` for full-file Python formatting (sorts Python imports; unused-import removal remains unsupported without a Python SDK).
+- Pin engine `0.0.10` and clarify Python import sorting and troubleshooting in the README.
+
 ## 0.2.1
 
 - Pin engine 0.0.9, which auto-discovers each repository's `.editorconfig` across a shared daemon and uses an isolated temporary project when no `.editorconfig` is present.

@@ -18,7 +18,7 @@ local default_filetypes = {
 	"zsh",
 }
 local release = {
-	version = "0.0.9",
+	version = "0.0.10",
 	sha256 = "f4c0b32d1cdd5b371e7529a41982fb07923d519562ce11b3f594b8b9c6c2e588",
 }
 local defaults = {

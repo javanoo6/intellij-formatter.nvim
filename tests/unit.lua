@@ -49,7 +49,7 @@ local function run()
 	equal(conform.formatters_by_ft.lua, { "stylua" }, "Unrelated formatters preserved")
 	equal(formatter.supports("yaml.helm-values"), true, "Helm values use YAML")
 	equal(formatter.supports("helm"), false, "Templates excluded")
-	equal(formatter.jar_path():find("/0.0.9/formatter-cli-full.jar", 1, true) ~= nil, true, "Engine version pinned")
+	equal(formatter.jar_path():find("/0.0.10/formatter-cli-full.jar", 1, true) ~= nil, true, "Engine version pinned")
 	local function command(ft, name, range)
 		local buf = vim.api.nvim_create_buf(false, true)
 		vim.bo[buf].filetype = ft
@@ -70,7 +70,11 @@ local function run()
 	args = command("java", nil, { start = { 1, 0 }, ["end"] = { 1, 5 } })
 	equal(contains(args, "--optimize-imports"), false, "Ranges omit import cleanup")
 	equal(contains(args, "--rearrange"), false, "Ranges omit rearrangement")
-	equal(contains(command("python"), "--optimize-imports"), false, "Python does not claim import cleanup")
+	args = command("python")
+	equal(contains(args, "--optimize-imports"), true, "Whole Python files sort imports")
+	equal(contains(args, "--rearrange"), false, "Python omits member rearrangement")
+	args = command("python", nil, { start = { 1, 0 }, ["end"] = { 1, 5 } })
+	equal(contains(args, "--optimize-imports"), false, "Python ranges omit import sorting")
 	equal(
 		contains(command("sh", fixture .. "/space ' ; $(touch INJECTED).sh"), "--no-daemon"),
 		true,

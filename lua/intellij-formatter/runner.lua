@@ -3,11 +3,12 @@ local queues = {}
 
 function M.args(config, ctx, jar, source)
 	local args = { "-jar", jar, "--format" }
-	if vim.bo[ctx.buf].filetype == "java" and not ctx.range then
-		if config.optimize_imports then
+	local ft = vim.bo[ctx.buf].filetype
+	if not ctx.range then
+		if (ft == "java" or ft == "python") and config.optimize_imports then
 			args[#args + 1] = "--optimize-imports"
 		end
-		if config.rearrange then
+		if ft == "java" and config.rearrange then
 			args[#args + 1] = "--rearrange"
 		end
 	end
