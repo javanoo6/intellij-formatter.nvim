@@ -46,7 +46,8 @@ If a buffer changes during installation, its queued request is discarded so newe
 edits stay intact; the installed engine is ready for the next formatting request.
 
 If Conform already owns format-on-save in your config, use `opts = {}` to avoid
-duplicate save hooks. Manual formatting still uses `<leader>cf` or `:IntellijFormat`.
+duplicate save hooks (see [Use an existing Conform configuration](#use-an-existing-conform-configuration)).
+Manual formatting still uses `<leader>cf` or `:IntellijFormat`.
 
 ### vim-plug or native packages
 
@@ -142,8 +143,12 @@ require("intellij-formatter").setup({
 ```
 
 `editorconfig` may also be a function receiving Conform's context and returning
-a path or `nil`. An explicit path makes the engine apply that config's directory
-as its style root, including when formatting files outside it.
+a path or `nil`. When omitted (or `nil`), engine `0.0.9` auto-discovers each
+repository's `.editorconfig` upward to `root = true` or `.git` (stopping before
+`$HOME` and `/`), keeps multiple repositories isolated on the same daemon, and
+uses built-in defaults in an isolated temporary project when no `.editorconfig`
+is present (such as loose files in `~/Downloads`). An explicit path forces that
+config's directory as the style root, including for files outside it.
 
 The installer pins both `version` and `sha256`. To select a different engine
 release, supply both values; get the checksum from that release's `SHA256SUMS`.
@@ -201,6 +206,13 @@ formatter.filetypes() -- A copy of the configured filetype list.
 formatter.supports("yaml")
 formatter.info() -- Printable configuration report.
 ```
+
+## Troubleshooting
+
+- Run `:checkhealth intellij-formatter` to verify Neovim, JDK 21, `conform.nvim`, and the installed engine JAR.
+- Run `:IntellijFormatterInfo` to inspect the active engine version, JAR path, and configuration.
+- Run `:IntellijFormatterStop` if the background daemon becomes unresponsive; the next format call starts a fresh one.
+- Run `:IntellijFormatterInstall!` to force a clean re-download and SHA-256 verification of the pinned engine.
 
 ## Tests
 
