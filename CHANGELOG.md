@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Pin engine 0.0.9, which auto-discovers each repository's `.editorconfig` across a shared daemon and uses an isolated temporary project when no `.editorconfig` is present.
+
 ## 0.2.0
 
 - Automatically download and verify the engine on the first formatting request.
