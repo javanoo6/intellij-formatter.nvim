@@ -18,8 +18,8 @@ local default_filetypes = {
 	"zsh",
 }
 local release = {
-	version = "0.0.12",
-	sha256 = "8c6f1af8b7a75451542e1e86556d54741bb09abdda0e62355a5c72d896a034eb",
+	version = "0.0.13",
+	sha256 = "d5a7ad37b779ad25b9a3ae0f8ab8c09431847de26d22015c6bcee58e5d1aa1ad",
 }
 local defaults = {
 	java = "java",
@@ -254,6 +254,8 @@ function M.install(opts, callback)
 			.. "/formatter-cli-full.jar",
 		sha256 = config.sha256,
 		force = opts.force,
+		prune_root = vim.fn.stdpath("data") .. "/intellij-formatter",
+		active_version = config.version,
 	}, function(err, path)
 		if announce then
 			notify(err or ("Formatter engine ready: " .. path), err and vim.log.levels.ERROR or vim.log.levels.INFO)

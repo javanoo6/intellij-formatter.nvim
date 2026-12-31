@@ -5,6 +5,17 @@ function M.installing(path)
 	return downloads[path] ~= nil
 end
 
+function M.prune_old_versions(managed_root, active_version)
+	if not managed_root or not active_version or vim.fn.isdirectory(managed_root) ~= 1 then
+		return
+	end
+	for name, kind in vim.fs.dir(managed_root) do
+		if kind == "directory" and name ~= active_version and name:match("^[%w._-]+$") then
+			pcall(vim.fn.delete, vim.fs.joinpath(managed_root, name), "rf")
+		end
+	end
+end
+
 function M.checksum_command(path)
 	for _, tool in ipairs({
 		{ "sha256sum", path },
@@ -113,6 +124,9 @@ function M.install(opts, callback)
 				return
 			end
 			local ok, err = vim.uv.fs_rename(temporary, opts.jar)
+			if ok and opts.prune_root and opts.active_version then
+				M.prune_old_versions(opts.prune_root, opts.active_version)
+			end
 			done(not ok and ("Cannot install verified engine: " .. tostring(err)) or nil)
 		end)
 	end)

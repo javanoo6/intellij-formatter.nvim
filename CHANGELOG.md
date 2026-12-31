@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.5
+
+- Pin engine `0.0.13` (binds daemon strictly to `127.0.0.1`, moves `--no-daemon` temp dirs into the OS cache dir, and auto-prunes stale extracted engine caches on upgrade).
+- Automatically prune superseded managed engine version directories in `stdpath("data")/intellij-formatter/` after installing a newly verified engine version.
+
 ## 0.2.4
 
 - Pin engine `0.0.12` (extracts engine and daemon state to the OS cache directory instead of `/tmp`, enables G1GC periodic heap uncommit after 30s idle, and adds 15-minute daemon idle auto-shutdown).
