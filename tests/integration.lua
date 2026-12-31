@@ -131,6 +131,53 @@ local function run()
 	local subsequent = buffer("after-error.py", { "value=3+4" })
 	format(subsequent)
 	check(content(subsequent) == "value = 3 + 4", "Daemon remains usable after a failed request")
+
+	local md_complex = buffer("blockquote-table.md", {
+		"# Heading",
+		"",
+		"> A block quote",
+		">   with extra spacing",
+		"",
+		"|col_a|column_b|",
+		"|---|---|",
+		"|1|2|",
+	})
+	format(md_complex)
+	check(content(md_complex):find("| col_a | column_b |", 1, true) ~= nil, "Markdown table with blockquote formatted")
+	for _, log_path in ipairs(vim.fn.glob(fixture .. "/runtime/intellij-formatter-daemon-*.log", false, true)) do
+		local log_text = table.concat(vim.fn.readfile(log_path), "\n")
+		check(
+			log_text:find("Document is locked by write PSI operations", 1, true) == nil,
+			"No PSI document lock errors in daemon log"
+		)
+	end
+
+	local big_lines = { "# Big" }
+	for _ = 1, 400 do
+		big_lines[#big_lines + 1] = ""
+		big_lines[#big_lines + 1] = "> quote"
+		big_lines[#big_lines + 1] = ""
+		big_lines[#big_lines + 1] = "|a|b|"
+		big_lines[#big_lines + 1] = "|---|---|"
+		big_lines[#big_lines + 1] = "|1|2|"
+	end
+	local slow_md = buffer("slow-timeout.md", big_lines)
+	vim.b[slow_md].intellij_formatter_timeout_ms = 1
+	local timed_out_err, timed_out_done
+	require("conform").format({ bufnr = slow_md, async = true, timeout_ms = 15000 }, function(err)
+		timed_out_err, timed_out_done = err, true
+	end)
+	wait_for(function()
+		return timed_out_done
+	end)
+	check(
+		timed_out_err ~= nil and timed_out_err:find("IntelliJ formatter timed out after 1ms", 1, true) ~= nil,
+		"Tiny buffer timeout_ms reports a clear timeout diagnostic: " .. tostring(timed_out_err)
+	)
+	local recovered = buffer("after-timeout.md", { "|x|yy|", "|---|---|", "|1|2|" })
+	format(recovered)
+	check(content(recovered):find("| x | yy |", 1, true) ~= nil, "Daemon recovers cleanly after a client timeout")
+
 	local direct = buffer("conform-direct.py", { "value=5+6" })
 	local direct_error
 	check(
