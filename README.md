@@ -14,7 +14,7 @@ An IntelliJ installation or language server is not required.
 - For managed engine installation: `curl` and one of `sha256sum`, `shasum`,
   `openssl`, or Windows `certutil`. A local JAR can be used instead.
 
-The pinned engine is 0.0.11. The initial download is about 347 MiB; the engine
+The pinned engine is 0.0.12. The initial download is about 347 MiB; the engine
 extracts a larger IntelliJ runtime into the system temporary directory on first
 use. The first formatting request downloads and verifies the engine automatically,
 then finishes formatting. Later requests reuse the local JAR and work offline.
@@ -40,7 +40,7 @@ return {
 
 Run `:Lazy sync`, open a supported file, and save it or press `<leader>cf`.
 The first request shows a download notification and installs the verified engine
-into `stdpath("data")/intellij-formatter/0.0.11/`. No install command or Maven build
+into `stdpath("data")/intellij-formatter/0.0.12/`. No install command or Maven build
 is needed. Concurrent requests share the download and continue when it is ready.
 If a buffer changes during installation, its queued request is discarded so newer
 edits stay intact; the installed engine is ready for the next formatting request.

@@ -18,8 +18,8 @@ local default_filetypes = {
 	"zsh",
 }
 local release = {
-	version = "0.0.11",
-	sha256 = "4de68e994010da35239f4f17e7e987f8cf8cb5335ebc72a6078b6b247affd7d4",
+	version = "0.0.12",
+	sha256 = "8c6f1af8b7a75451542e1e86556d54741bb09abdda0e62355a5c72d896a034eb",
 }
 local defaults = {
 	java = "java",

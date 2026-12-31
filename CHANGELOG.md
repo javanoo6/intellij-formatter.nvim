@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4
+
+- Pin engine `0.0.12` (extracts engine and daemon state to the OS cache directory instead of `/tmp`, enables G1GC periodic heap uncommit after 30s idle, and adds 15-minute daemon idle auto-shutdown).
+
 ## 0.2.3
 
 - Pin engine `0.0.11` (fixes Markdown blockquote+table PSI locking errors, cancels in-flight daemon work on client disconnect, raises default daemon socket timeout to 300s and heap to `-Xmx1024m`, and adds `--timeout-ms`).
