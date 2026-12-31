@@ -18,8 +18,8 @@ local default_filetypes = {
 	"zsh",
 }
 local release = {
-	version = "0.0.10",
-	sha256 = "f4c0b32d1cdd5b371e7529a41982fb07923d519562ce11b3f594b8b9c6c2e588",
+	version = "0.0.11",
+	sha256 = "4de68e994010da35239f4f17e7e987f8cf8cb5335ebc72a6078b6b247affd7d4",
 }
 local defaults = {
 	java = "java",
@@ -41,6 +41,34 @@ local supported = {}
 local previous_routes = {}
 local configured_conform
 local generation = 0
+local pending_timeouts = {}
+local function base_timeout(settings, ctx)
+	local configured = settings.timeout_ms
+	if type(configured) == "function" then
+		if not ctx then
+			return defaults.timeout_ms
+		end
+		local resolved = configured(ctx)
+		if resolved == nil then
+			return defaults.timeout_ms
+		end
+		assert(type(resolved) == "number" and resolved > 0, "timeout_ms function must return a positive number or nil")
+		return math.floor(resolved)
+	end
+	return math.floor(configured)
+end
+local function resolve_timeout(settings, ctx, override)
+	if type(override) == "number" and override > 0 then
+		return math.floor(override)
+	end
+	if ctx and ctx.buf and vim.api.nvim_buf_is_valid(ctx.buf) then
+		local buf_timeout = vim.b[ctx.buf].intellij_formatter_timeout_ms
+		if type(buf_timeout) == "number" and buf_timeout > 0 then
+			return math.floor(buf_timeout)
+		end
+	end
+	return base_timeout(settings, ctx)
+end
 local function route()
 	return { "intellij_formatter", lsp_format = "never", timeout_ms = M.timeout() }
 end
@@ -92,9 +120,9 @@ function M.available()
 	return true
 end
 
-function M.timeout()
+function M.timeout(ctx)
 	local installing = config.auto_install and not config.jar and vim.fn.filereadable(M.jar_path()) ~= 1
-	return config.timeout_ms + (installing and config.install_timeout_ms or 0)
+	return resolve_timeout(config, ctx) + (installing and config.install_timeout_ms or 0)
 end
 
 local function can_install()
@@ -120,6 +148,13 @@ function M.conform_formatter()
 			local request_generation = generation
 			local tick = vim.api.nvim_buf_get_changedtick(ctx.buf)
 			local settings = M.options()
+			local override = pending_timeouts[ctx.buf]
+			pending_timeouts[ctx.buf] = nil
+			local ok_timeout, timeout_ms = pcall(resolve_timeout, settings, ctx, override)
+			if not ok_timeout then
+				callback(tostring(timeout_ms))
+				return
+			end
 			local function unchanged()
 				return generation == request_generation
 					and vim.api.nvim_buf_is_valid(ctx.buf)
@@ -130,7 +165,7 @@ function M.conform_formatter()
 					callback(error)
 					return
 				end
-				require("intellij-formatter.runner").run(settings, ctx, jar, lines, unchanged, callback)
+				require("intellij-formatter.runner").run(settings, ctx, jar, lines, unchanged, callback, timeout_ms)
 			end)
 		end,
 		condition = function()
@@ -140,12 +175,14 @@ function M.conform_formatter()
 end
 
 function M.format(opts, callback)
+	opts = opts or {}
+	local explicit_timeout = opts.timeout_ms
 	opts = vim.tbl_extend("force", {
 		bufnr = 0,
 		timeout_ms = M.timeout(),
 		lsp_format = "never",
 		formatters = { "intellij_formatter" },
-	}, opts or {})
+	}, opts)
 	local bufnr = opts.bufnr == 0 and vim.api.nvim_get_current_buf() or opts.bufnr
 	local ready, err = M.available()
 	local ok = ready or can_install()
@@ -174,9 +211,19 @@ function M.format(opts, callback)
 				end)
 			end
 		end
-	return vim.api.nvim_buf_call(bufnr, function()
+	if type(explicit_timeout) == "number" and explicit_timeout > 0 then
+		pending_timeouts[bufnr] = explicit_timeout
+	end
+	local ok_call, started = pcall(vim.api.nvim_buf_call, bufnr, function()
 		return conform.format(opts, on_complete)
 	end)
+	if not ok_call or not started then
+		pending_timeouts[bufnr] = nil
+	end
+	if not ok_call then
+		error(started)
+	end
+	return started
 end
 
 function M.install(opts, callback)
@@ -268,7 +315,11 @@ function M.setup(opts)
 		"sha256 must be a 64-digit hexadecimal checksum"
 	)
 	assert(type(next_config.filetypes) == "table", "filetypes must be a list")
-	assert(type(next_config.timeout_ms) == "number" and next_config.timeout_ms > 0, "timeout_ms must be positive")
+	assert(
+		(type(next_config.timeout_ms) == "number" and next_config.timeout_ms > 0)
+			or type(next_config.timeout_ms) == "function",
+		"timeout_ms must be a positive number or function"
+	)
 	assert(
 		type(next_config.install_timeout_ms) == "number" and next_config.install_timeout_ms > 0,
 		"install_timeout_ms must be positive"

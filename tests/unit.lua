@@ -49,7 +49,7 @@ local function run()
 	equal(conform.formatters_by_ft.lua, { "stylua" }, "Unrelated formatters preserved")
 	equal(formatter.supports("yaml.helm-values"), true, "Helm values use YAML")
 	equal(formatter.supports("helm"), false, "Templates excluded")
-	equal(formatter.jar_path():find("/0.0.10/formatter-cli-full.jar", 1, true) ~= nil, true, "Engine version pinned")
+	equal(formatter.jar_path():find("/0.0.11/formatter-cli-full.jar", 1, true) ~= nil, true, "Engine version pinned")
 	local function command(ft, name, range)
 		local buf = vim.api.nvim_create_buf(false, true)
 		vim.bo[buf].filetype = ft
@@ -67,6 +67,7 @@ local function run()
 	equal(contains(args, "--optimize-imports"), true, "Whole Java files optimize imports")
 	equal(contains(args, "--rearrange"), true, "Whole Java files rearrange")
 	equal(contains(args, "--no-daemon"), false, "Daemon is default")
+	equal(contains(args, "--timeout-ms"), true, "Daemon mode forwards timeout_ms")
 	args = command("java", nil, { start = { 1, 0 }, ["end"] = { 1, 5 } })
 	equal(contains(args, "--optimize-imports"), false, "Ranges omit import cleanup")
 	equal(contains(args, "--rearrange"), false, "Ranges omit rearrangement")
@@ -91,6 +92,51 @@ local function run()
 	args = command("yaml", fixture .. "/sample.yaml")
 	equal(contains(args, fixture .. "/.editorconfig"), true, "EditorConfig callback receives context")
 	equal(contains(args, "--no-daemon"), true, "One-shot can be selected explicitly")
+	equal(contains(args, "--timeout-ms"), false, "One-shot omits daemon timeout_ms")
+	setup({
+		jar = fixture .. "/local-timeout.jar",
+		timeout_ms = function(ctx)
+			return ctx.filename:match("%.md$") and 180000 or 30000
+		end,
+	})
+	vim.fn.writefile({ "fixture" }, fixture .. "/local-timeout.jar")
+	equal(formatter.timeout({ filename = fixture .. "/book.md" }), 180000, "Function timeout_ms resolves from context")
+	equal(formatter.timeout({ filename = fixture .. "/app.java" }), 30000, "Function timeout_ms falls back per context")
+	local observed_timeout, observed_cmd
+	vim.system = function(cmd, sys_opts, cb)
+		observed_cmd = cmd
+		observed_timeout = sys_opts.timeout
+		cb({ code = 124, stdout = "", stderr = "Timed out" })
+		return {}
+	end
+	local timeout_buf = vim.api.nvim_create_buf(false, true)
+	vim.bo[timeout_buf].filetype = "markdown"
+	vim.b[timeout_buf].intellij_formatter_timeout_ms = 120000
+	local timeout_err
+	local def = formatter.conform_formatter()
+	def.format(
+		def,
+		{ buf = timeout_buf, filename = fixture .. "/book.md", dirname = fixture },
+		{ "# Heading" },
+		function(err)
+			timeout_err = err
+		end
+	)
+	assert(
+		vim.wait(1000, function()
+			return timeout_err ~= nil
+		end, 5),
+		"Timeout callback did not fire"
+	)
+	equal(observed_timeout, 120000, "Buffer-local timeout_ms overrides configured timeout")
+	equal(contains(observed_cmd, "120000"), true, "Buffer-local timeout_ms forwarded to CLI")
+	equal(
+		timeout_err:find("IntelliJ formatter timed out after 120000ms", 1, true) ~= nil,
+		true,
+		"Exit 124 reports clear timeout diagnostic"
+	)
+	vim.api.nvim_buf_delete(timeout_buf, { force = true })
+	vim.system = real_system
 	setup({ filetypes = { "python" }, format_on_save = true })
 	equal(formatter.filetypes(), { "python" }, "Filetype list can be restricted")
 	equal(conform.formatters_by_ft.java, nil, "Removed filetype route restored")

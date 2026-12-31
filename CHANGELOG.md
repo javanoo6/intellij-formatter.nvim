@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3
+
+- Pin engine `0.0.11` (fixes Markdown blockquote+table PSI locking errors, cancels in-flight daemon work on client disconnect, raises default daemon socket timeout to 300s and heap to `-Xmx1024m`, and adds `--timeout-ms`).
+- Report explicit timeout diagnostics (`IntelliJ formatter timed out after <ms>ms`) instead of bare `exit 143`.
+- Support per-call `timeout_ms` in `formatter.format(...)`, buffer-local `vim.b[buf].intellij_formatter_timeout_ms`, and `timeout_ms = function(ctx) ... end` in `setup()`, forwarding `--timeout-ms` to the daemon client.
+
 ## 0.2.2
 
 - Enable `--optimize-imports` for full-file Python formatting (sorts Python imports; unused-import removal remains unsupported without a Python SDK).

@@ -1,7 +1,7 @@
 local M = {}
 local queues = {}
 
-function M.args(config, ctx, jar, source)
+function M.args(config, ctx, jar, source, timeout_ms)
 	local args = { "-jar", jar, "--format" }
 	local ft = vim.bo[ctx.buf].filetype
 	if not ctx.range then
@@ -22,8 +22,14 @@ function M.args(config, ctx, jar, source)
 		vim.list_extend(args, { "--editorconfig", editorconfig })
 	end
 	-- The engine's daemon protocol splits paths on whitespace; argv does not.
-	if not config.daemon or source:find("%s") or (editorconfig and editorconfig:find("%s")) then
+	local no_daemon = not config.daemon or source:find("%s") or (editorconfig and editorconfig:find("%s"))
+	if no_daemon then
 		args[#args + 1] = "--no-daemon"
+	else
+		local effective_timeout = timeout_ms or (type(config.timeout_ms) == "number" and config.timeout_ms or nil)
+		if type(effective_timeout) == "number" and effective_timeout > 0 then
+			vim.list_extend(args, { "--timeout-ms", tostring(math.floor(effective_timeout)) })
+		end
 	end
 	args[#args + 1] = source
 	return args
@@ -31,11 +37,12 @@ end
 
 -- Conform owns diff/range application and buffer updates. This function returns
 -- formatted lines only, so it is safe to finish after an asynchronous install.
-local function run(config, ctx, jar, lines, unchanged, callback)
+local function run(config, ctx, jar, lines, unchanged, callback, timeout_ms)
 	if not unchanged() then
 		callback("Buffer or formatter settings changed while the engine was installing; newer edits were kept")
 		return
 	end
+	local effective_timeout = timeout_ms or (type(config.timeout_ms) == "number" and config.timeout_ms or 30000)
 	local name = ".intellij-formatter-"
 		.. vim.fn.getpid()
 		.. "-"
@@ -67,15 +74,28 @@ local function run(config, ctx, jar, lines, unchanged, callback)
 		vim.uv.fs_close(fd)
 		fd = nil
 		local command = { config.java }
-		vim.list_extend(command, M.args(config, ctx, jar, temporary))
+		vim.list_extend(command, M.args(config, ctx, jar, temporary, effective_timeout))
+		local started_ns = vim.uv.hrtime()
 		vim.system(
 			command,
-			{ text = true, timeout = config.timeout_ms },
+			{ text = true, timeout = effective_timeout },
 			vim.schedule_wrap(function(result)
 				if result.code ~= 0 then
 					local diagnostic = vim.trim(result.stderr or "")
 					if diagnostic == "" then
 						diagnostic = vim.trim(result.stdout or "")
+					end
+					local elapsed_ms = (vim.uv.hrtime() - started_ns) / 1e6
+					local timed_out = result.code == 124
+						or (result.signal == 15 and elapsed_ms >= effective_timeout * 0.9)
+						or (result.code == 143 and diagnostic == "" and elapsed_ms >= effective_timeout * 0.9)
+					if timed_out then
+						done(
+							"IntelliJ formatter timed out after "
+								.. effective_timeout
+								.. "ms (increase timeout_ms for large files)"
+						)
+						return
 					end
 					done("IntelliJ formatter failed (exit " .. result.code .. "): " .. diagnostic)
 					return
@@ -109,7 +129,7 @@ end
 
 -- The engine extracts its runtime and starts its daemon on the first request.
 -- Serialize requests for a JAR so simultaneous first uses cannot race that setup.
-function M.run(config, ctx, jar, lines, unchanged, callback)
+function M.run(config, ctx, jar, lines, unchanged, callback, timeout_ms)
 	local queue = queues[jar] or { items = {}, running = false }
 	queues[jar] = queue
 	local function pump()
@@ -138,7 +158,7 @@ function M.run(config, ctx, jar, lines, unchanged, callback)
 			vim.schedule(pump)
 			callback(err, output)
 		end
-		local ok, err = pcall(run, config, ctx, jar, lines, unchanged, done)
+		local ok, err = pcall(run, config, ctx, jar, lines, unchanged, done, timeout_ms)
 		if not ok then
 			done(tostring(err))
 		end
